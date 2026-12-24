@@ -1,29 +1,21 @@
-<div dir="rtl">
+# Cache Simulator - Computer Architecture HW2
 
-# סימולטור Cache, ת"ב 2 במבנה מחשבים
+A simulator of a two-level cache (L1 and L2). The program gets a configuration and a trace of memory accesses, and prints the miss rate of each level and the average access time.
 
-סימולטור של זיכרון מטמון בשתי רמות (L1 ו-L2). התוכנית מקבלת תצורה וקובץ גישות, ומדפיסה את ה-miss rate של כל רמה ואת זמן הגישה הממוצע.
+**Status:** the code compiles, but the output is not correct yet. Search the code for `TODO(roman)` to see everything Roman needs to do, and for `TODO(ory)` to see what Ory still has to finish.
 
-**סטטוס:** הקוד מתקמפל, אבל עוד לא נותן פלט נכון. חיפוש `TODO(roman)` בקוד מראה את כל מה שרומן צריך לעשות, ו-`TODO(ory)` את מה שאורי משלים.
-
-## ארכיטקטורה
-
-</div>
+## Architecture
 
 ![Architecture](docs/architecture.png)
 
-<div dir="rtl">
+- **`Line`**: one cell of the table, the state of a single block.
+- **`CacheLevel`**: one level. Holds a table `Table[Set][Way]` and knows how to search it.
+- **`Memory`**: connects L1, L2 and the main memory time, and handles a complete access.
+- **`main`**: reads the input, runs `Memory` and prints the result.
 
-- המבנה **`Line`**: תא אחד בטבלה, כלומר המצב של בלוק אחד.
-- המחלקה **`CacheLevel`**: רמה אחת. מחזיקה טבלה `Table[Set][Way]` ויודעת לחפש בה.
-- המחלקה **`Memory`**: מחברת את L1, L2 וזמן הזיכרון, ומטפלת בגישה שלמה.
-- הפונקציה **`main`**: קוראת את הקלט, מפעילה את `Memory` ומדפיסה.
-
-הנתונים עצמם לא נשמרים, כי בודקים רק פגיעה או פספוס.
+The data itself is not stored, because only hits and misses matter.
 
 ## UML
-
-</div>
 
 ```mermaid
 classDiagram
@@ -67,80 +59,68 @@ classDiagram
     CacheLevel *-- "sets x ways" Line : Table
 ```
 
-<div dir="rtl">
+## What already works
 
-## מה כבר עובד
+You can assume these work and build on top of them:
 
-אפשר להניח שהדברים האלה עובדים ולבנות עליהם:
-
-| מה | הערות |
+| What | Notes |
 |---|---|
-| בנאי והורס של `CacheLevel` ו-`Memory` | הטבלה מוקצית פעם אחת, וכל השורות מתחילות ריקות |
-| `SetOf`, `TagOf` | מפרקות כתובת ל-set ול-tag, בנפרד לכל רמה |
-| `IsFound` | מחזירה מצביע לשורה, או `nullptr` בפספוס. רק מחפשת ולא משנה כלום |
-| `Access`, חלקית | סופרת גישות ופספוסים ומעדכנת LRU בפגיעה |
+| Constructors and destructors of `CacheLevel` and `Memory` | The table is allocated once, and all lines start empty |
+| `SetOf`, `TagOf` | Split an address into set and tag, separately for each level |
+| `IsFound` | Returns a pointer to the line, or `nullptr` on a miss. Only searches, changes nothing |
+| `Access` (partial) | Counts accesses and misses, and updates LRU on a hit |
 
-## מה רומן (roman) צריך לממש
+## Roman: what you need to implement
 
-את הפונקציות כותבים ב-`cacheSim.cpp`. ההצהרות וההסברים נמצאים ב-`memory.hpp`.
+Write the functions in `cacheSim.cpp`. The declarations and explanations are in `memory.hpp`.
 
-1. הפונקציה **`CacheLevel::PlaceBlock`**: כותבת בלוק חדש לתא. מסמנת `Valid`, מאפסת `Dirty`, שומרת את ה-tag ומעדכנת `LastUsed = ++Tick`.
-2. הפונקציה **`Memory::EvictFromL1`**: מממשת Write Back. אם הבלוק שיוצא מ-L1 הוא dirty, מסמנים את העותק שלו ב-L2 כ-dirty **ומעדכנים שם את ה-LRU**. לא נוגעים במונים. משתמשת ב-`AddressOf` של אורי.
-3. **הכתיבה בתוך `Access`** (ב-`memory.hpp`), כש-`IsWrite` הוא true:
-   - פגיעה ב-L1: לסמן dirty ב-L1.
-   - פספוס עם Write Allocate: אחרי הבאת הבלוק, לסמן dirty ב-L1.
-   - פספוס עם No Write Allocate: לא מביאים את הבלוק. אם הוא ב-L2, מסמנים אותו שם dirty.
-4. הפונקציה **`Memory::AverageAccessTime`**: סך כל המחזורים חלקי מספר הגישות. אפשר לחשב מהמונים `Accesses` ו-`Misses`, ומהזמנים `AccessTime` ו-`MemTime`.
-5. הפונקציה **`main`**: ליצור `Memory` מהפרמטרים, לקרוא ל-`Access` בכל שורה, למלא את שלושת ערכי הפלט ולהסיר את הדפסות ה-DEBUG.
+1. **`CacheLevel::PlaceBlock`**: writes a new block into a cell. Sets `Valid`, clears `Dirty`, stores the tag and sets `LastUsed = ++Tick`.
+2. **`Memory::EvictFromL1`**: implements write back. If the block leaving L1 is dirty, mark its copy in L2 as dirty **and update its LRU there**. Do not change the counters. Uses Ory's `AddressOf`.
+3. **The write part of `Access`** (in `memory.hpp`), when `IsWrite` is true:
+   - L1 hit: mark the line dirty in L1.
+   - Miss with Write Allocate: after the block is fetched, mark it dirty in L1.
+   - Miss with No Write Allocate: do not fetch the block. If it is in L2, mark it dirty there.
+4. **`Memory::AverageAccessTime`**: total cycles divided by the number of accesses. Can be computed from the counters `Accesses` and `Misses` and the times `AccessTime` and `MemTime`.
+5. **`main`**: create a `Memory` from the arguments, call `Access` for every line, fill in the three output values and remove the DEBUG prints.
 
-`PlaceBlock`, `AverageAccessTime` וה-`main` לא תלויים בקוד שחסר, ולכן כדאי להתחיל מהם.
+`PlaceBlock`, `AverageAccessTime` and most of `main` do not depend on missing code, so they are a good place to start.
 
-## אורי: מה עוד לא עשיתי
+## Ory: what I have not done yet
 
-1. הפונקציה **`ChooseVictim`**: בוחרת תא לבלוק חדש. קודם מקום ריק, ואם אין, השורה הישנה ביותר לפי LRU.
-2. הפונקציה **`AddressOf`**: מחזירה את כתובת הבלוק מתוך set ו-tag.
-3. הפונקציה **`FetchFromRam`**: מביאה בלוק אחרי פספוס ב-L1, קודם ל-L2 ואז ל-L1. אם הבלוק כבר ב-L2, מביאה אותו רק ל-L1.
-4. הפונקציה **`EvictFromL2`**: שומרת על הכלה. בלוק שיוצא מ-L2 נמחק גם מ-L1.
-5. **הקריאה ל-`FetchFromRam` מתוך `Access`**.
-6. הפונקציות **`L1MissRate`, `L2MissRate`**, כולל טיפול בחלוקה ב-0.
+1. **`ChooseVictim`**: picks a cell for a new block. An empty cell first, otherwise the least recently used line.
+2. **`AddressOf`**: rebuilds the block address from its set and tag.
+3. **`FetchFromRam`**: brings in a block after an L1 miss, into L2 first and then L1. If the block is already in L2, it is only brought to L1.
+4. **`EvictFromL2`**: keeps inclusion. A block that leaves L2 is also removed from L1.
+5. **The call to `FetchFromRam` inside `Access`**.
+6. **`L1MissRate`, `L2MissRate`**, including the division by zero case.
 
-## כללים שסיכמנו
+## Rules we agreed on
 
-- רק `Access` משנה את `Accesses` ו-`Misses`. פעולת writeback לא נספרת.
-- בכל שימוש בשורה, קריאה או כתיבה, מעדכנים `LastUsed = ++Tick` עם ה-`Tick` של אותה רמה.
-- **פעולת writeback מ-L1 מעדכנת את ה-LRU של L2.** המסמך לא אומר זאת, אבל דוגמה 3 יוצאת נכון רק כך.
-- מטפלים קודם ב-L2 ורק אחר כך ב-L1, כי פינוי מ-L2 יכול לפנות מקום ב-L1.
-- ה-set וה-tag של אותו בלוק שונים בין הרמות, ולכן עוברים ביניהן עם כתובת מלאה.
-- שמות: כל מילה מתחילה באות גדולה, למשל `ChooseVictim`.
-- כל הגדלים הם ב-log2, כמו בשורת הפקודה.
+- Only `Access` changes `Accesses` and `Misses`. A writeback is not counted.
+- Every use of a line, read or write, sets `LastUsed = ++Tick` with the `Tick` of that level.
+- **A writeback from L1 updates the LRU of L2.** The assignment does not say so, but example 3 only gives the expected output this way.
+- Handle L2 first and only then L1, because an eviction from L2 can free a cell in L1.
+- The same block has a different set and tag in each level, so use the full address to move between levels.
+- Naming: every word starts with a capital letter, for example `ChooseVictim`.
+- All sizes are log2, as on the command line.
 
-## קומפילציה והרצה
-
-</div>
+## Build and run
 
 ```bash
 make
 ./cacheSim examples/example1_trace --mem-cyc 100 --bsize 3 --wr-alloc 1 --l1-size 4 --l1-assoc 1 --l1-cyc 1 --l2-size 6 --l2-assoc 0 --l2-cyc 5
 ```
 
-<div dir="rtl">
-
-הפלט הצפוי, אחרי שהכול ימומש:
-
-</div>
+Expected output, once everything is implemented:
 
 ```
 L1miss=0.857 L2miss=0.917 AccTimeAvg=83.857
 ```
 
-<div dir="rtl">
+The `examples` folder has three examples, each with a command, a trace and the expected output. They all use `wr-alloc 1`, so No Write Allocate has to be tested with an example solved by hand.
 
-בתיקייה `examples` יש שלוש דוגמאות, עם פקודה, קובץ גישות ופלט צפוי. בכולן `wr-alloc` הוא 1, ולכן את No Write Allocate צריך לבדוק עם דוגמה שפותרים ביד.
+## Before submitting (30.12.2026, 23:55)
 
-## לפני ההגשה (30.12.2026, 23:55)
-
-- מגישים רק את `cacheSim.cpp`, `memory.hpp` ו-`makefile`. מותר עד שני קובצי קוד, ולכן לא מוסיפים עוד קובץ.
-- בודקים שהקוד מתקמפל ורץ במכונה הווירטואלית של הקורס.
-- אורזים לפי הפורמט `hw2_ID1_ID2.tar.gz`.
-
-</div>
+- Submit only `cacheSim.cpp`, `memory.hpp` and `makefile`. At most two source files are allowed, so do not add another one.
+- Check that the code compiles and runs on the course virtual machine.
+- Pack it as `hw2_ID1_ID2.tar.gz`.
