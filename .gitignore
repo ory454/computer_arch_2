@@ -1,0 +1,7 @@
+cacheSim
+cacheSim.exe
+*.o
+*.tar.gz
+__MACOSX/
+.vscode/
+.DS_Store
